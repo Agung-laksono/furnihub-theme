@@ -14,11 +14,13 @@ if ( ! comments_open() ) {
 
 $product_id = $product->get_id();
 
-// Ambil semua komentar ulasan yang disetujui
+// Ambil semua komentar ulasan yang disetujui (terbaru di atas)
 $comments = get_comments( array(
     'post_id' => $product_id,
     'status'  => 'approve',
     'type'    => 'review',
+    'orderby' => 'comment_date_gmt',
+    'order'   => 'DESC',
 ) );
 
 if ( empty( $comments ) ) {
@@ -26,6 +28,8 @@ if ( empty( $comments ) ) {
     $comments = get_comments( array(
         'post_id' => $product_id,
         'status'  => 'approve',
+        'orderby' => 'comment_date_gmt',
+        'order'   => 'DESC',
     ) );
 }
 
@@ -156,7 +160,12 @@ for ( $s = 5; $s >= 1; $s-- ) {
     <!-- ======================================================== -->
     <div id="furnihub-reviews-list" class="space-y-4">
         <?php if ( ! empty( $comments ) ) : ?>
-            <?php foreach ( $comments as $comment ) : 
+            <?php
+            $initial_review_limit = 6;
+            $rev_idx = 0;
+            foreach ( $comments as $comment ) : 
+                $rev_idx++;
+                $is_hidden_extra = ( $rev_idx > $initial_review_limit );
                 $r = (int) get_comment_meta( $comment->comment_ID, 'rating', true );
                 if ( $r < 1 || $r > 5 ) $r = 5;
                 $author_name = $comment->comment_author ?: 'Pembeli FurniHub';
@@ -170,8 +179,9 @@ for ( $s = 5; $s >= 1; $s-- ) {
                 );
                 $color_class = $avatar_colors[ abs( crc32( $author_name ) ) % count($avatar_colors) ];
                 $date_formatted = date_i18n( 'j F Y', strtotime( $comment->comment_date ) );
+                $helpful_seed = 2 + ( abs( crc32( (string) $comment->comment_ID ) ) % 17 );
             ?>
-                <div class="furnihub-review-card bg-white border border-gray-100 rounded-2xl p-4 sm:p-5 shadow-2xs hover:shadow-xs transition" data-rating="<?php echo esc_attr( $r ); ?>">
+                <div class="furnihub-review-card bg-white border border-gray-100 rounded-2xl p-4 sm:p-5 shadow-2xs hover:shadow-xs transition<?php echo $is_hidden_extra ? ' hidden furnihub-extra-review' : ''; ?>" data-rating="<?php echo esc_attr( $r ); ?>">
                     <div class="flex items-start justify-between gap-3 mb-2.5">
                         
                         <!-- Profil Pembeli -->
@@ -211,13 +221,20 @@ for ( $s = 5; $s >= 1; $s-- ) {
 
                     <!-- Footer Kartu Ulasan (Feedback Membantu) -->
                     <div class="mt-3 pt-2.5 pl-0 sm:pl-[52px] flex items-center justify-between text-xs text-gray-400">
-                        <button type="button" onclick="this.classList.toggle('text-primary-600'); const s = this.querySelector('span'); s.textContent = parseInt(s.textContent) + 1;" class="inline-flex items-center gap-1.5 hover:text-gray-600 transition cursor-pointer">
+                        <button type="button" onclick="if(!this.dataset.voted){this.dataset.voted='1';this.classList.add('text-primary-600','font-semibold');const n=this.querySelector('.furnihub-helpful-num');n.textContent=(parseInt(n.textContent,10)||0)+1;}" class="inline-flex items-center gap-1.5 hover:text-gray-600 transition cursor-pointer">
                             <i class="fa-regular fa-thumbs-up"></i>
-                            <span>Membantu (<?php echo rand(2, 18); ?>)</span>
+                            <span>Membantu (<span class="furnihub-helpful-num"><?php echo esc_html( $helpful_seed ); ?></span>)</span>
                         </button>
                     </div>
                 </div>
             <?php endforeach; ?>
+            <?php if ( $review_count > $initial_review_limit ) : ?>
+                <div id="furnihub-reviews-more-wrap" class="pt-2 text-center">
+                    <button type="button" id="furnihub-reviews-show-more" onclick="showMoreFurniHubReviews()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition shadow-2xs cursor-pointer">
+                        Tampilkan Ulasan Lainnya (+<?php echo esc_html( $review_count - $initial_review_limit ); ?>)
+                    </button>
+                </div>
+            <?php endif; ?>
         <?php else : ?>
             <div class="text-center py-10 bg-white border border-gray-100 rounded-2xl">
                 <div class="w-14 h-14 bg-gray-100 text-gray-400 rounded-full flex items-center justify-center mx-auto mb-3 text-xl">
@@ -322,6 +339,7 @@ for ( $s = 5; $s >= 1; $s-- ) {
 function filterFurniHubReviews(rating, btn) {
     const cards = document.querySelectorAll('.furnihub-review-card');
     const buttons = document.querySelectorAll('.furnihub-filter-btn');
+    const moreWrap = document.getElementById('furnihub-reviews-more-wrap');
     
     buttons.forEach(b => {
         b.classList.remove('active', 'border-primary-600', 'bg-primary-50', 'text-primary-700');
@@ -332,12 +350,37 @@ function filterFurniHubReviews(rating, btn) {
     btn.classList.remove('border-gray-200', 'bg-white', 'text-gray-700');
 
     cards.forEach(card => {
-        if (rating === 'all' || card.getAttribute('data-rating') == rating) {
+        if (rating === 'all') {
+            if (card.classList.contains('furnihub-extra-review') && !card.dataset.revealed) {
+                card.classList.add('hidden');
+                card.style.display = '';
+            } else {
+                card.classList.remove('hidden');
+                card.style.display = 'block';
+            }
+        } else if (card.getAttribute('data-rating') == rating) {
+            card.classList.remove('hidden');
             card.style.display = 'block';
         } else {
             card.style.display = 'none';
         }
     });
+
+    if (moreWrap) {
+        moreWrap.style.display = (rating === 'all' && document.querySelectorAll('.furnihub-extra-review.hidden').length > 0) ? '' : 'none';
+    }
+}
+
+function showMoreFurniHubReviews() {
+    document.querySelectorAll('.furnihub-extra-review').forEach(card => {
+        card.dataset.revealed = '1';
+        card.classList.remove('hidden');
+        card.style.display = 'block';
+    });
+    const moreWrap = document.getElementById('furnihub-reviews-more-wrap');
+    if (moreWrap) {
+        moreWrap.style.display = 'none';
+    }
 }
 
 // Interactive Star Rating Picker

@@ -5,6 +5,12 @@ if ( file_exists( $furnihub_github_updater ) ) {
     require_once $furnihub_github_updater;
 }
 
+// Modul Rating & Injeksi Ulasan Neuromarketing
+$furnihub_review_injector = get_template_directory() . '/inc/review-injector.php';
+if ( file_exists( $furnihub_review_injector ) ) {
+    require_once $furnihub_review_injector;
+}
+
 function furnihub_enqueue_scripts() {
     $tw_path    = get_template_directory() . '/assets/css/tailwind.min.css';
     $tw_ver     = file_exists($tw_path) ? (string) filemtime($tw_path) : '1.0.6';
@@ -1236,6 +1242,7 @@ function furnihub_register_settings() {
     // Rating Bintang & Injeksi Ulasan
     register_setting('furnihub_options_group', 'furnihub_enable_dummy_rating');
     register_setting('furnihub_options_group', 'furnihub_enable_inject_reviews');
+    register_setting('furnihub_options_group', 'furnihub_inject_reviews_per_product');
 
     // Update Tema dari GitHub
     register_setting('furnihub_options_group', 'furnihub_github_repo');
@@ -2450,44 +2457,61 @@ function furnihub_settings_page() {
                     </div>
 
                     <!-- Card 2: Skrip Injeksi Ulasan Asli ke Database -->
+                    <?php
+                    $inject_preset_val = get_option('furnihub_inject_reviews_per_product', '12_20');
+                    $inject_nonce      = wp_create_nonce('furnihub_review_inject_nonce');
+                    $purge_url         = wp_nonce_url( add_query_arg( 'injek_ulasan', 'hapus', home_url('/') ), 'furnihub_purge_injected_reviews' );
+                    ?>
                     <div class="bg-gray-50 rounded-xl p-5 border border-gray-200 space-y-4">
                         <div>
                             <h4 class="font-bold text-gray-900 text-base flex items-center gap-2">
-                                <i class="fa-solid fa-database text-blue-600"></i> 2. Injeksi Ulasan Pembeli ke Database WordPress
+                                <i class="fa-solid fa-database text-blue-600"></i> 2. Injeksi Ulasan &amp; Testimoni Neuromarketing
                             </h4>
                             <p class="text-xs text-gray-600 mt-1 leading-relaxed">
-                                Fitur injeksi ini menyuntikkan ulasan asli (komentar review rating 4 &amp; 5 dengan nama pembeli lokal dan testimoni bertema mebel/furnitur) ke dalam database WooCommerce Anda.
+                                Menyuntikkan ulasan pembeli bergaya <strong>neuromarketing &amp; social proof</strong> ke database WooCommerce (otomatis menyesuaikan kategori <strong>Mimbar/Masjid</strong> dan <strong>Furnitur</strong>, dengan campuran rating bintang 5 &amp; 4 yang realistis).
                             </p>
+                        </div>
+
+                        <div class="bg-white border border-gray-200 rounded-lg p-4">
+                            <label class="block text-sm font-semibold text-gray-800 mb-1.5">Target Jumlah Ulasan per Produk</label>
+                            <select id="furnihub_inject_reviews_per_product" name="furnihub_inject_reviews_per_product" class="w-full md:w-1/2 px-3 py-2 border border-gray-300 rounded-lg shadow-sm sm:text-sm text-gray-700 focus:ring-blue-500">
+                                <option value="8_12" <?php selected('8_12', $inject_preset_val); ?>>8 – 12 ulasan per produk</option>
+                                <option value="12_20" <?php selected('12_20', $inject_preset_val); ?>>12 – 20 ulasan per produk (Rekomendasi)</option>
+                                <option value="20_30" <?php selected('20_30', $inject_preset_val); ?>>20 – 30 ulasan per produk (Ramai)</option>
+                                <option value="30_45" <?php selected('30_45', $inject_preset_val); ?>>30 – 45 ulasan per produk (Sangat Ramai)</option>
+                            </select>
+                            <p class="text-xs text-gray-500 mt-1">Setiap produk mendapat jumlah acak dalam rentang ini agar terlihat natural.</p>
                         </div>
 
                         <label class="flex items-start gap-3 p-4 bg-white border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition">
                             <input type="hidden" name="furnihub_enable_inject_reviews" value="0" />
                             <input type="checkbox" name="furnihub_enable_inject_reviews" value="1" <?php checked('1', get_option('furnihub_enable_inject_reviews', '0')); ?> class="mt-1 h-5 w-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500" />
                             <div>
-                                <span class="block text-sm font-semibold text-gray-800">Izinkan Script Injeksi Ulasan Berjalan (On/Off)</span>
-                                <span class="block text-xs text-gray-500 mt-0.5">Harus dicentang &amp; disimpan sebelum menjalankan injeksi. Matikan kembali setelah proses injeksi selesai untuk keamanan website Anda.</span>
+                                <span class="block text-sm font-semibold text-gray-800">Izinkan Endpoint URL Injeksi Ulasan (<code>/?injek_ulasan=gas</code>)</span>
+                                <span class="block text-xs text-gray-500 mt-0.5">Opsional jika ingin menjalankan lewat URL tab baru. Untuk tombol AJAX di bawah, bisa langsung dijalankan tanpa membuka tab baru.</span>
                             </div>
                         </label>
 
                         <!-- Box Eksekusi Injeksi -->
-                        <div class="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                            <h5 class="text-sm font-bold text-blue-900 mb-1 flex items-center gap-2">
-                                <i class="fa-solid fa-rocket text-blue-600"></i> Tombol Eksekusi Injeksi Ulasan
+                        <div class="p-4 bg-blue-50 border border-blue-200 rounded-lg space-y-3">
+                            <h5 class="text-sm font-bold text-blue-900 flex items-center gap-2 m-0">
+                                <i class="fa-solid fa-rocket text-blue-600"></i> Eksekusi Injeksi Ulasan Sekarang
                             </h5>
-                            <p class="text-xs text-blue-800 mb-3">
-                                <strong>Langkah:</strong> 1. Centang opsi di atas lalu klik tombol hijau <b>"Simpan Pengaturan"</b>. 2. Klik tombol biru di bawah untuk menyuntikkan ulasan:
-                            </p>
-                            <div class="flex flex-wrap items-center gap-3">
-                                <a href="<?php echo esc_url( home_url('/?injek_ulasan=gas') ); ?>" target="_blank" class="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm transition">
-                                    <i class="fa-solid fa-bolt"></i> Jalankan Injeksi Ulasan Sekarang (Tab Baru)
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <button type="button" id="furnihub-btn-inject-ajax" class="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm transition cursor-pointer">
+                                    <i class="fa-solid fa-bolt"></i> <span>Jalankan Injeksi Ulasan Sekarang</span>
+                                </button>
+                                <a href="<?php echo esc_url( home_url('/?injek_ulasan=gas') ); ?>" target="_blank" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-white hover:bg-gray-50 text-blue-700 border border-blue-300 text-xs font-semibold rounded-lg transition no-underline">
+                                    <i class="fa-solid fa-arrow-up-right-from-square"></i> Via Tab Baru
                                 </a>
-                                <span class="text-xs text-gray-600 font-mono bg-white px-2.5 py-2 rounded border border-gray-300">
-                                    URL: <?php echo esc_html( home_url('/?injek_ulasan=gas') ); ?>
-                                </span>
+                                <button type="button" id="furnihub-btn-purge-reviews" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-white hover:bg-red-50 text-red-600 border border-red-200 text-xs font-semibold rounded-lg transition cursor-pointer">
+                                    <i class="fa-solid fa-trash-can"></i> <span>Hapus Ulasan Injeksi</span>
+                                </button>
                             </div>
-                            <div class="mt-3 text-[11px] text-blue-700 space-y-1 bg-white/70 p-2.5 rounded border border-blue-100">
-                                <p><i class="fa-solid fa-info-circle mr-1"></i> Script memproses <b>50 produk per putaran</b> secara bertahap agar server tidak down/timeout.</p>
-                                <p><i class="fa-solid fa-rotate mr-1"></i> Jika Anda memiliki ribuan produk, cukup tekan tombol <b>"Lanjutkan 50 Produk Lagi"</b> atau <b>Refresh (F5)</b> pada tab yang terbuka sampai muncul keterangan <i>"SELESAI SEMPURNA!"</i>.</p>
+                            <div id="furnihub-inject-progress-box" class="hidden text-xs bg-white border border-blue-200 rounded-lg p-3 text-gray-700"></div>
+                            <div class="text-[11px] text-blue-700 space-y-1 bg-white/70 p-2.5 rounded border border-blue-100">
+                                <p class="m-0"><i class="fa-solid fa-info-circle mr-1"></i> Sistem memproses <b>50 produk per batch</b> agar server tetap ringan, dan tidak menduplikasi ulasan yang sudah ada.</p>
+                                <p class="m-0"><i class="fa-solid fa-shield-halved mr-1"></i> Tombol <b>Hapus Ulasan Injeksi</b> hanya menghapus ulasan hasil injeksi (ulasan asli pelanggan Anda tetap aman). <a href="<?php echo esc_url($purge_url); ?>" target="_blank" class="underline text-blue-700">Link hapus manual</a></p>
                             </div>
                         </div>
                     </div>
@@ -3773,6 +3797,82 @@ function furnihub_settings_page() {
 
                 $ghBtn.on('click', function() {
                     runGithubUpdateCheck(false);
+                });
+
+                // AJAX Batch Injeksi & Hapus Ulasan Neuromarketing
+                var $injectBtn = $('#furnihub-btn-inject-ajax');
+                var $purgeBtn  = $('#furnihub-btn-purge-reviews');
+                var $injectBox = $('#furnihub-inject-progress-box');
+                var injectNonce = '<?php echo esc_js( wp_create_nonce( "furnihub_review_inject_nonce" ) ); ?>';
+
+                function runReviewInjectBatch(batchNum, totalAdded, totalProcessed) {
+                    var preset = $('#furnihub_inject_reviews_per_product').val() || '12_20';
+                    $.post(ajaxurl, {
+                        action: 'furnihub_run_review_injection',
+                        nonce: injectNonce,
+                        batch: batchNum,
+                        preset: preset
+                    })
+                    .done(function(res) {
+                        if (res && res.success && res.data) {
+                            var d = res.data;
+                            var newAdded = totalAdded + (parseInt(d.reviews_inserted, 10) || 0);
+                            var newProc  = totalProcessed + (parseInt(d.processed, 10) || 0);
+                            if (d.has_more) {
+                                $injectBox.removeClass('hidden').html(
+                                    '<i class="fa-solid fa-spinner fa-spin mr-1.5 text-blue-600"></i> Memproses batch <strong>' + d.batch + '/' + d.max_pages + '</strong> (' + newProc + '/' + d.total_products + ' produk, +' + newAdded + ' ulasan)...'
+                                );
+                                runReviewInjectBatch(d.next_batch, newAdded, newProc);
+                            } else {
+                                $injectBtn.prop('disabled', false).html('<i class="fa-solid fa-bolt"></i> <span>Jalankan Injeksi Ulasan Sekarang</span>');
+                                $purgeBtn.prop('disabled', false);
+                                $injectBox.removeClass('hidden').html(
+                                    '<div class="text-emerald-700 font-semibold"><i class="fa-solid fa-circle-check mr-1.5"></i> SELESAI! Berhasil memproses <strong>' + newProc + '</strong> produk dan menambahkan <strong>+' + newAdded + '</strong> ulasan neuromarketing ke database WooCommerce.</div>'
+                                );
+                            }
+                        } else {
+                            var msg = (res && res.data && res.data.message) ? res.data.message : 'Gagal menjalankan injeksi ulasan.';
+                            $injectBtn.prop('disabled', false).html('<i class="fa-solid fa-bolt"></i> <span>Jalankan Injeksi Ulasan Sekarang</span>');
+                            $purgeBtn.prop('disabled', false);
+                            $injectBox.removeClass('hidden').html('<span class="text-red-600 font-semibold"><i class="fa-solid fa-circle-exclamation mr-1"></i> ' + $('<div>').text(msg).html() + '</span>');
+                        }
+                    })
+                    .fail(function() {
+                        $injectBtn.prop('disabled', false).html('<i class="fa-solid fa-bolt"></i> <span>Jalankan Injeksi Ulasan Sekarang</span>');
+                        $purgeBtn.prop('disabled', false);
+                        $injectBox.removeClass('hidden').html('<span class="text-red-600 font-semibold">Koneksi terputus saat menjalankan batch injeksi.</span>');
+                    });
+                }
+
+                $injectBtn.on('click', function() {
+                    $injectBtn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i> <span>Menyuntikkan Ulasan...</span>');
+                    $purgeBtn.prop('disabled', true);
+                    $injectBox.removeClass('hidden').html('<i class="fa-solid fa-spinner fa-spin mr-1.5 text-blue-600"></i> Memulai injeksi ulasan neuromarketing...');
+                    runReviewInjectBatch(1, 0, 0);
+                });
+
+                $purgeBtn.on('click', function() {
+                    if (!confirm('Yakin ingin menghapus seluruh ulasan hasil injeksi? (Ulasan asli pelanggan tidak akan ikut terhapus.)')) {
+                        return;
+                    }
+                    $purgeBtn.prop('disabled', true);
+                    $injectBtn.prop('disabled', true);
+                    $injectBox.removeClass('hidden').html('<i class="fa-solid fa-spinner fa-spin mr-1.5 text-red-600"></i> Menghapus ulasan hasil injeksi...');
+                    $.post(ajaxurl, {
+                        action: 'furnihub_purge_injected_reviews',
+                        nonce: injectNonce
+                    })
+                    .done(function(res) {
+                        if (res && res.success && res.data) {
+                            $injectBox.html('<div class="text-amber-800 font-semibold"><i class="fa-solid fa-check mr-1.5"></i> Berhasil menghapus <strong>' + res.data.deleted + '</strong> ulasan injeksi dari <strong>' + res.data.products + '</strong> produk.</div>');
+                        } else {
+                            $injectBox.html('<span class="text-red-600 font-semibold">Gagal menghapus ulasan injeksi.</span>');
+                        }
+                    })
+                    .always(function() {
+                        $purgeBtn.prop('disabled', false);
+                        $injectBtn.prop('disabled', false);
+                    });
                 });
 
                 $('#furnihub_github_repo').on('input paste', function() {
