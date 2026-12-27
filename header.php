@@ -7,16 +7,18 @@
 </head>
 <body <?php body_class("text-gray-800 antialiased"); ?>>
 
+    <?php
+    $is_single_prod = is_singular('product');
+    $is_product_search = is_search() && ( in_array('product', (array) get_query_var('post_type'), true) || ( isset($_GET['post_type']) && $_GET['post_type'] === 'product' ) );
+    $is_catalog_view = ! $is_single_prod && class_exists('WooCommerce') && ( is_shop() || is_product_category() || is_product_tag() || $is_product_search );
+    ?>
     <!-- Navigation Bar -->
-    <nav class="bg-white shadow-sm sticky top-0 z-50">
+    <nav class="bg-white shadow-sm sticky top-0 z-50<?php echo $is_catalog_view ? ' is-slim-mobile' : ''; ?>">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-            <div id="main-navbar-row" class="flex justify-between items-center h-14 sm:h-16">
+            <div id="main-navbar-row" class="flex justify-between items-center h-14 sm:h-16<?php echo $is_catalog_view ? ' is-slim-mobile' : ''; ?>">
                 <!-- Logo & Left Nav -->
-                <div class="flex items-center min-w-0 flex-1 sm:flex-initial mr-2 sm:mr-0">
+                <div class="flex items-center min-w-0 flex-1 sm:flex-initial mr-1.5 sm:mr-0">
                     <?php 
-                    $is_single_prod = is_singular('product');
-                    $is_product_search = is_search() && ( in_array('product', (array) get_query_var('post_type'), true) || ( isset($_GET['post_type']) && $_GET['post_type'] === 'product' ) );
-                    $is_catalog_view = ! $is_single_prod && class_exists('WooCommerce') && ( is_shop() || is_product_category() || is_product_tag() || $is_product_search );
                     $product_cat_back_url = '';
                     if ( $is_single_prod ) {
                         global $post;
@@ -71,11 +73,11 @@
                             </a>
                         </div>
                     <?php elseif ( $is_catalog_view ) : ?>
-                        <!-- Tokopedia-Style Mobile Catalog Header: Compact Logo + Inline Search Input -->
-                        <div class="flex items-center gap-2.5 min-w-0 flex-1 sm:flex-initial">
-                            <a href="<?php echo home_url(); ?>" class="shrink-0 flex items-center gap-2 h-14 sm:h-16 min-w-0" aria-label="<?php echo esc_attr($header_logo_text); ?>">
+                        <!-- Tokopedia-Style Slim Mobile Catalog Header: Compact Logo + Inline Search Input -->
+                        <div class="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
+                            <a href="<?php echo home_url(); ?>" class="shrink-0 flex items-center gap-2 h-11 sm:h-16 min-w-0" aria-label="<?php echo esc_attr($header_logo_text); ?>">
                                 <div class="shrink-0 flex items-center">
-                                    <?php echo furnihub_render_logo('h-8 w-auto object-contain', 'text-primary-600 text-2xl'); ?>
+                                    <?php echo furnihub_render_logo('h-8 w-auto object-contain', 'text-primary-600 text-xl sm:text-2xl'); ?>
                                 </div>
                                 <?php if ( ! empty(trim($header_logo_text)) ) : ?>
                                     <span class="hidden sm:inline font-bold text-sm sm:text-base md:text-lg lg:text-xl tracking-tight truncate leading-tight"><?php echo esc_html($header_logo_text); ?></span>
@@ -90,7 +92,7 @@
                                     <input type="search" name="s" value="<?php echo esc_attr(get_search_query()); ?>" class="furnihub-tokopedia-search-input" placeholder="Cari furnitur...">
                                     <?php if ( ! empty(get_search_query()) ) : ?>
                                         <a href="<?php echo esc_url( remove_query_arg( array('s', 'post_type') ) ); ?>" class="absolute inset-y-0 right-0 pr-2.5 flex items-center text-gray-400 hover:text-gray-600" aria-label="Hapus pencarian">
-                                            <i class="fa-solid fa-circle-xmark text-sm"></i>
+                                            <i class="fa-solid fa-circle-xmark text-xs"></i>
                                         </a>
                                     <?php endif; ?>
                                 </div>

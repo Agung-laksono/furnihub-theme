@@ -130,13 +130,13 @@ if ( ! empty( $raw_categories ) && ! is_wp_error( $raw_categories ) ) {
     <!-- ========================================================= -->
     <div class="lg:hidden furnihub-tokopedia-filterbar">
         <!-- Quick Category Pills (Scroll Horizontal) -->
-        <div class="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-xs">
-            <a href="<?php echo esc_url( $shop_base_url ); ?>" class="shrink-0 px-3 py-1.5 rounded-full border font-semibold transition <?php echo ( ! $is_cat_active ) ? 'bg-primary-600 border-primary-600 text-white' : 'bg-white border-gray-200 text-gray-700 hover:border-primary-400'; ?>">Semua</a>
+        <div class="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <a href="<?php echo esc_url( $shop_base_url ); ?>" class="furnihub-cat-pill font-semibold <?php echo ( ! $is_cat_active ) ? 'bg-primary-600 border-primary-600 text-white' : 'bg-white text-gray-700 hover:border-primary-400'; ?>">Semua</a>
             <?php if ( ! empty( $product_categories ) ) : ?>
                 <?php foreach ( $product_categories as $pcat ) : 
                     $is_curr_pill = ( $is_cat_active && $current_cat_term && (int) $current_cat_term->term_id === (int) $pcat->term_id );
                 ?>
-                    <a href="<?php echo esc_url( get_term_link( $pcat ) ); ?>" class="shrink-0 px-3 py-1.5 rounded-full border font-medium transition <?php echo $is_curr_pill ? 'bg-primary-600 border-primary-600 text-white font-semibold' : 'bg-white border-gray-200 text-gray-700 hover:border-primary-400'; ?>">
+                    <a href="<?php echo esc_url( get_term_link( $pcat ) ); ?>" class="furnihub-cat-pill font-medium <?php echo $is_curr_pill ? 'bg-primary-600 border-primary-600 text-white font-semibold' : 'bg-white text-gray-700 hover:border-primary-400'; ?>">
                         <?php echo esc_html( $pcat->name ); ?>
                     </a>
                 <?php endforeach; ?>
@@ -146,13 +146,13 @@ if ( ! empty( $raw_categories ) && ! is_wp_error( $raw_categories ) ) {
         <!-- Pinned Sort & Filter Buttons (Nempel di Kanan ala Tokopedia) -->
         <div class="furnihub-tokopedia-actions">
             <button type="button" onclick="openShopSortSheet()" class="furnihub-icon-pill <?php echo $is_sort_active ? 'is-active' : ''; ?>" aria-label="Urutkan Produk" title="Urutkan">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M7 16V4m0 0L3.5 7.5M7 4l3.5 3.5"></path>
                     <path d="M17 8v12m0 0 3.5-3.5M17 20l-3.5-3.5"></path>
                 </svg>
             </button>
             <button type="button" onclick="openShopFilterDrawer()" class="furnihub-icon-pill <?php echo $mobile_filter_badge > 0 ? 'is-active' : ''; ?>" aria-label="Filter Produk" title="Filter">
-                <i class="fa-solid fa-sliders text-xs"></i>
+                <i class="fa-solid fa-sliders text-[11px]"></i>
                 <?php if ( $mobile_filter_badge > 0 ) : ?>
                     <span class="furnihub-pill-badge"><?php echo $mobile_filter_badge; ?></span>
                 <?php endif; ?>
