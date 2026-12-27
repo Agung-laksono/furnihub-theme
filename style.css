@@ -601,4 +601,17 @@ p.stars,
     }
 }
 
+/* Full-Card Product Link (Clickable Entire Thumbnail Card) */
+a.furnihub-card-link,
+a.furnihub-card-link:hover,
+a.furnihub-card-link:focus {
+    text-decoration: none !important;
+    color: inherit;
+}
+
+.group:hover .furnihub-card-cta {
+    opacity: 0.9;
+}
+
+
 

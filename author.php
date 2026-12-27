@@ -628,69 +628,70 @@ $is_preorder_active= ($current_filter === 'preorder');
                     ?>
                     <!-- Product Item Card -->
                     <div class="product-item bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition group relative flex flex-col">
-                        
-                        <!-- Image Container -->
-                        <div class="product-image-box relative <?php echo esc_attr($author_thumb_cfg['box_class']); ?> shrink-0">
-                            <?php if ($is_on_sale) : ?>
-                                <span class="absolute top-2 left-2 bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow z-20">
-                                    Diskon
-                                </span>
-                            <?php endif; ?>
+                        <button type="button" aria-label="Simpan ke Favorit" class="absolute top-2 right-2 p-1.5 bg-white/80 backdrop-blur-xs rounded-full text-gray-400 hover:text-red-500 transition z-20 focus:outline-none" onclick="this.querySelector('i').classList.toggle('fa-regular'); this.querySelector('i').classList.toggle('fa-solid'); this.querySelector('i').classList.toggle('text-red-500');">
+                            <i class="fa-regular fa-heart text-xs"></i>
+                        </button>
 
-                            <a href="<?php the_permalink(); ?>" class="<?php echo ! empty($author_thumb_cfg['is_auto']) ? 'block w-full' : 'flex items-center justify-center w-full h-full'; ?>">
-                                <?php
-                                if ( function_exists('furnihub_render_card_thumbnail_img') ) {
-                                    furnihub_render_card_thumbnail_img( get_the_ID(), get_the_title(), 'group-hover:scale-105 transition-transform duration-300', 'text-3xl', $is_eager_card );
-                                }
-                                ?>
-                            </a>
-                            
-                            <button type="button" aria-label="Simpan ke Favorit" class="absolute top-2 right-2 p-1.5 bg-white/80 backdrop-blur-xs rounded-full text-gray-400 hover:text-red-500 transition z-20 focus:outline-none" onclick="this.querySelector('i').classList.toggle('fa-regular'); this.querySelector('i').classList.toggle('fa-solid'); this.querySelector('i').classList.toggle('text-red-500');">
-                                <i class="fa-regular fa-heart text-xs"></i>
-                            </button>
-                        </div>
+                        <a href="<?php the_permalink(); ?>" class="furnihub-card-link flex flex-col flex-grow min-w-0">
+                            <!-- Image Container -->
+                            <div class="product-image-box relative <?php echo esc_attr($author_thumb_cfg['box_class']); ?> shrink-0">
+                                <?php if ($is_on_sale) : ?>
+                                    <span class="absolute top-2 left-2 bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow z-20">
+                                        Diskon
+                                    </span>
+                                <?php endif; ?>
 
-                        <!-- Content Container -->
-                        <div class="product-content-box p-3 sm:p-4 flex flex-col flex-grow justify-between">
-                            <div>
-                                <p class="text-[10px] text-gray-400 uppercase tracking-wide mb-1 truncate"><?php echo esc_html($store_name); ?></p>
-                                <h3 class="text-xs sm:text-sm font-semibold text-gray-900 mb-1.5 line-clamp-2 leading-snug">
-                                    <a href="<?php the_permalink(); ?>" class="hover:text-primary-600 transition-colors"><?php the_title(); ?></a>
-                                </h3>
+                                <div class="<?php echo ! empty($author_thumb_cfg['is_auto']) ? 'block w-full' : 'flex items-center justify-center w-full h-full'; ?>">
+                                    <?php
+                                    if ( function_exists('furnihub_render_card_thumbnail_img') ) {
+                                        furnihub_render_card_thumbnail_img( get_the_ID(), get_the_title(), 'group-hover:scale-105 transition-transform duration-300', 'text-3xl', $is_eager_card );
+                                    }
+                                    ?>
+                                </div>
                             </div>
 
-                            <div class="mt-auto pt-1">
-                                <!-- Harga Produk (Tebal & Harga Coret jika Diskon) -->
-                                <div class="flex items-center gap-2 flex-wrap mb-1">
-                                    <span class="text-sm sm:text-base font-extrabold text-gray-900">Rp<?php echo number_format((float)$price, 0, ',', '.'); ?></span>
-                                    <?php if ($is_on_sale && $regular_price > (float)$price) : ?>
-                                        <span class="text-xs text-gray-400 line-through">Rp<?php echo number_format($regular_price, 0, ',', '.'); ?></span>
-                                    <?php endif; ?>
+                            <!-- Content Container -->
+                            <div class="product-content-box p-3 sm:p-4 flex flex-col flex-grow justify-between">
+                                <div>
+                                    <p class="text-[10px] text-gray-400 uppercase tracking-wide mb-1 truncate"><?php echo esc_html($store_name); ?></p>
+                                    <h3 class="text-xs sm:text-sm font-semibold text-gray-900 mb-1.5 line-clamp-2 leading-snug group-hover:text-primary-600 transition-colors">
+                                        <?php the_title(); ?>
+                                    </h3>
                                 </div>
 
-                                <!-- Rating 1 Bintang & Terjual (Persis Format Produk Serupa: ⭐ 4.8 | 100+ terjual) -->
-                                <?php 
-                                $card_stats = function_exists('furnihub_get_product_stats') ? furnihub_get_product_stats(get_the_ID()) : null;
-                                $card_rating = $card_stats ? $card_stats['rating'] : '4.8';
-                                $card_sold = $card_stats ? $card_stats['sold'] : ($total_sales ?: '100+');
-                                $card_city = $location ?: (function_exists('furnihub_get_seller_city') ? furnihub_get_seller_city($seller_id) : 'Jepara');
-                                ?>
-                                <div class="flex items-center gap-1.5 text-xs text-gray-500 mb-2">
-                                    <i class="fa-solid fa-star text-amber-500 text-xs"></i>
-                                    <span class="font-bold text-gray-800 text-xs"><?php echo esc_html($card_rating); ?></span>
-                                    <span class="text-gray-300">|</span>
-                                    <span class="text-gray-500 text-xs"><?php echo esc_html($card_sold); ?> terjual</span>
-                                </div>
+                                <div class="mt-auto pt-1">
+                                    <!-- Harga Produk (Tebal & Harga Coret jika Diskon) -->
+                                    <div class="flex items-center gap-2 flex-wrap mb-1">
+                                        <span class="text-sm sm:text-base font-extrabold text-gray-900">Rp<?php echo number_format((float)$price, 0, ',', '.'); ?></span>
+                                        <?php if ($is_on_sale && $regular_price > (float)$price) : ?>
+                                            <span class="text-xs text-gray-400 line-through">Rp<?php echo number_format($regular_price, 0, ',', '.'); ?></span>
+                                        <?php endif; ?>
+                                    </div>
 
-                                <?php 
-                                $card_btn_text = get_option('furnihub_card_btn_text', 'Lihat Detail');
-                                $card_btn_bg = get_option('furnihub_card_btn_bg_color', '#f0fdf4');
-                                $card_btn_color = get_option('furnihub_card_btn_text_color', '#16a34a');
-                                ?>
-                                <!-- Button Lihat Detail -->
-                                <a href="<?php the_permalink(); ?>" style="background-color: <?php echo esc_attr($card_btn_bg); ?> !important; color: <?php echo esc_attr($card_btn_color); ?> !important;" class="block w-full text-center py-1.5 sm:py-2 rounded-xl text-xs font-semibold transition hover:opacity-90 mt-2 shadow-2xs"><?php echo esc_html($card_btn_text); ?></a>
+                                    <!-- Rating 1 Bintang & Terjual (Persis Format Produk Serupa: ⭐ 4.8 | 100+ terjual) -->
+                                    <?php 
+                                    $card_stats = function_exists('furnihub_get_product_stats') ? furnihub_get_product_stats(get_the_ID()) : null;
+                                    $card_rating = $card_stats ? $card_stats['rating'] : '4.8';
+                                    $card_sold = $card_stats ? $card_stats['sold'] : ($total_sales ?: '100+');
+                                    $card_city = $location ?: (function_exists('furnihub_get_seller_city') ? furnihub_get_seller_city($seller_id) : 'Jepara');
+                                    ?>
+                                    <div class="flex items-center gap-1.5 text-xs text-gray-500 mb-2">
+                                        <i class="fa-solid fa-star text-amber-500 text-xs"></i>
+                                        <span class="font-bold text-gray-800 text-xs"><?php echo esc_html($card_rating); ?></span>
+                                        <span class="text-gray-300">|</span>
+                                        <span class="text-gray-500 text-xs"><?php echo esc_html($card_sold); ?> terjual</span>
+                                    </div>
+
+                                    <?php 
+                                    $card_btn_text = get_option('furnihub_card_btn_text', 'Lihat Detail');
+                                    $card_btn_bg = get_option('furnihub_card_btn_bg_color', '#f0fdf4');
+                                    $card_btn_color = get_option('furnihub_card_btn_text_color', '#16a34a');
+                                    ?>
+                                    <!-- Button Lihat Detail -->
+                                    <span style="background-color: <?php echo esc_attr($card_btn_bg); ?> !important; color: <?php echo esc_attr($card_btn_color); ?> !important;" class="furnihub-card-cta block w-full text-center py-1.5 sm:py-2 rounded-xl text-xs font-semibold transition mt-2 shadow-2xs"><?php echo esc_html($card_btn_text); ?></span>
+                                </div>
                             </div>
-                        </div>
+                        </a>
                     </div>
                     <?php
                         endwhile;

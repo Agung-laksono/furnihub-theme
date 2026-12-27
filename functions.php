@@ -5882,8 +5882,8 @@ function furnihub_render_product_card( $product_id ) {
     $thumb_cfg = function_exists('furnihub_get_thumbnail_config') ? furnihub_get_thumbnail_config() : array('box_class' => 'w-full aspect-square overflow-hidden furnihub-img-skeleton flex items-center justify-center p-1.5 sm:p-2', 'is_masonry' => false);
     $card_height_class = ! empty($thumb_cfg['is_masonry']) ? '' : ' h-full';
     ?>
-    <div class="bg-white rounded-xl sm:rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition group flex flex-col<?php echo esc_attr($card_height_class); ?>">
-        <a href="<?php echo esc_url($permalink); ?>" class="relative block <?php echo esc_attr($thumb_cfg['box_class']); ?>">
+    <a href="<?php echo esc_url($permalink); ?>" class="furnihub-card-link bg-white rounded-xl sm:rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition group flex flex-col<?php echo esc_attr($card_height_class); ?>">
+        <div class="relative block <?php echo esc_attr($thumb_cfg['box_class']); ?>">
             <?php
             if ( function_exists('furnihub_render_card_thumbnail_img') ) {
                 furnihub_render_card_thumbnail_img( $product_id, $title, 'group-hover:scale-105 transition duration-500', 'text-4xl' );
@@ -5895,13 +5895,13 @@ function furnihub_render_product_card( $product_id ) {
             <?php else : ?>
                 <span class="absolute top-2 left-2 z-20 bg-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-sm">Banyak Dicari</span>
             <?php endif; ?>
-        </a>
+        </div>
         <div class="p-2.5 sm:p-3.5 flex flex-col flex-grow">
             <?php if ( ! empty($card_label) ) : ?>
             <p class="text-[11px] text-gray-500 uppercase tracking-wide mb-0.5 truncate"><?php echo esc_html($card_label); ?></p>
             <?php endif; ?>
-            <h3 class="text-xs sm:text-sm font-semibold text-gray-900 mb-1.5 line-clamp-2">
-                <a href="<?php echo esc_url($permalink); ?>" class="hover:text-primary-600 transition-colors"><?php echo esc_html($title); ?></a>
+            <h3 class="text-xs sm:text-sm font-semibold text-gray-900 mb-1.5 line-clamp-2 group-hover:text-primary-600 transition-colors">
+                <?php echo esc_html($title); ?>
             </h3>
             
             <div class="mt-auto pt-1">
@@ -5926,10 +5926,10 @@ function furnihub_render_product_card( $product_id ) {
                 $card_btn_bg = get_option('furnihub_card_btn_bg_color', '#f0fdf4');
                 $card_btn_color = get_option('furnihub_card_btn_text_color', '#16a34a');
                 ?>
-                <a href="<?php echo esc_url($permalink); ?>" style="background-color: <?php echo esc_attr($card_btn_bg); ?> !important; color: <?php echo esc_attr($card_btn_color); ?> !important;" class="block w-full text-center py-2 rounded-lg sm:rounded-xl text-xs font-bold transition hover:opacity-90 shadow-2xs"><?php echo esc_html($card_btn_text); ?></a>
+                <span style="background-color: <?php echo esc_attr($card_btn_bg); ?> !important; color: <?php echo esc_attr($card_btn_color); ?> !important;" class="furnihub-card-cta block w-full text-center py-2 rounded-lg sm:rounded-xl text-xs font-bold transition shadow-2xs"><?php echo esc_html($card_btn_text); ?></span>
             </div>
         </div>
-    </div>
+    </a>
     <?php
 }
 
