@@ -1345,7 +1345,9 @@ function furnihub_build_wa_product_message( $product_id ) {
     }
     $specs_text = ! empty( $specs_list ) ? implode( "\n", $specs_list ) : '-';
 
-    // Replace tag variables
+    // Replace tag variables ({PENUTUP} diproses dulu agar tag {ENTER} di dalam penutup juga ikut berubah)
+    $msg = str_replace( '{PENUTUP}', $closing, $template );
+
     $replacements = array(
         '{BRAND}'        => $brand,
         '{NAMA_PRODUK}'  => $title,
@@ -1355,10 +1357,15 @@ function furnihub_build_wa_product_message( $product_id ) {
         '{DESKRIPSI}'    => $desc,
         '{FOTO_PRODUK}'  => $foto_url,
         '{LINK_PRODUK}'  => $link,
-        '{PENUTUP}'      => $closing,
+        '{ENTER}'        => "\n",
+        '{enter}'        => "\n",
+        '{BR}'           => "\n",
+        '{br}'           => "\n",
+        '{BARIS_BARU}'   => "\n",
     );
 
-    $msg = str_replace( array_keys( $replacements ), array_values( $replacements ), $template );
+    $msg = str_replace( array_keys( $replacements ), array_values( $replacements ), $msg );
+    $msg = str_replace( array( "\r\n", "\r" ), "\n", $msg );
     return rawurlencode( trim( $msg ) );
 }
 
@@ -1419,6 +1426,7 @@ function furnihub_get_floating_wa_url() {
         return '';
     }
     $msg = trim((string) get_option('furnihub_wa_default_msg', 'Halo Admin, saya ingin bertanya tentang produk mebel...'));
+    $msg = str_replace( array( '{ENTER}', '{enter}', '{BR}', '{br}', '{BARIS_BARU}', "\r\n", "\r" ), "\n", $msg );
     return 'https://wa.me/' . $clean_wa . '?text=' . rawurlencode($msg);
 }
 
@@ -2985,6 +2993,7 @@ function furnihub_settings_page() {
                                         '{FOTO_PRODUK}'  => 'Link Foto Utama',
                                         '{LINK_PRODUK}'  => 'URL Halaman Produk',
                                         '{PENUTUP}'      => 'Kalimat Penutup',
+                                        '{ENTER}'        => 'Baris Baru / Enter (Alias: {BR})',
                                     );
                                     foreach ( $tags as $tag => $label ) : ?>
                                         <button type="button" onclick="furnihubInsertWaTag('<?php echo esc_js($tag); ?>')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-white hover:bg-indigo-100 hover:border-indigo-300 text-indigo-700 text-xs font-mono font-bold transition shadow-2xs cursor-pointer" title="<?php echo esc_attr($label); ?>">
@@ -2992,7 +3001,7 @@ function furnihub_settings_page() {
                                         </button>
                                     <?php endforeach; ?>
                                 </div>
-                                <p class="text-[11px] text-gray-500 leading-relaxed">Variabel di atas akan diisi otomatis dengan data produk aktual saat chat WhatsApp dikirim. Tag <code>{LINK_PRODUK}</code> otomatis mengambil tautan halaman produk di website.</p>
+                                <p class="text-[11px] text-gray-500 leading-relaxed">Variabel di atas akan diisi otomatis dengan data produk aktual saat chat WhatsApp dikirim. Tag <code>{LINK_PRODUK}</code> otomatis mengambil tautan halaman produk di website, dan tag <code>{ENTER}</code> (atau <code>{BR}</code>) membuat baris baru/enter.</p>
                             </div>
 
                             <!-- Textarea Template Format Pesan Lengkap -->
