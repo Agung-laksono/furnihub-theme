@@ -756,16 +756,11 @@ while ( have_posts() ) :
     $sticky_micro_hint   = trim((string) get_option('furnihub_wa_micro_hint', 'Balas cepat · Tanya ukuran & ongkir'));
     $sticky_wa_bg        = get_option('furnihub_wa_btn_bg_color', '#16a34a');
     $sticky_wa_color     = get_option('furnihub_wa_btn_text_color', '#ffffff');
+    $is_compact_wa_mode  = ( ! $is_product_expired && ! $sticky_cart_enabled && ! empty($active_wa_number) );
     ?>
-    <div class="furnihub-product-mobile-bar fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 z-40 py-2 px-3 sm:px-6 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+    <div class="furnihub-product-mobile-bar<?php echo $is_compact_wa_mode ? ' is-compact-wa' : ''; ?> fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 z-40 py-2 px-3 sm:px-6 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
         <?php if ( ! $is_product_expired && ! empty($active_wa_number) && function_exists('furnihub_render_wa_mascot') ) furnihub_render_wa_mascot('sticky'); ?>
-        <?php if ( ! $is_product_expired && ! $sticky_cart_enabled && ! empty($active_wa_number) && $sticky_micro_hint !== '' ) : ?>
-            <p class="text-[11px] font-medium text-emerald-700 text-center pb-1.5 leading-none flex items-center justify-center gap-1.5">
-                <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                <span><?php echo esc_html($sticky_micro_hint); ?></span>
-            </p>
-        <?php endif; ?>
-        <div class="max-w-4xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
+        <div class="<?php echo $is_compact_wa_mode ? 'furnihub-compact-wa-inner' : 'max-w-4xl mx-auto flex items-center justify-between gap-2 sm:gap-3'; ?>">
             
             <?php if ( $is_product_expired ) : 
                 $admin_mobile_msg = urlencode("Halo Admin FurniHub, saya tertarik dengan produk *" . get_the_title() . "* di toko *" . $store_name . "* (" . get_permalink() . " ). Karena status etalase produk ini kadaluarsa, bisakah dibantu info ketersediaannya? Terima kasih.");
@@ -812,14 +807,30 @@ while ( have_posts() ) :
                     $sticky_wa_msg = function_exists('furnihub_build_wa_product_message') ? furnihub_build_wa_product_message($product->get_id()) : urlencode("Halo, saya ingin memesan produk *" . get_the_title() . "*: " . get_permalink() . " ");
                     $buy_wa_url = "https://wa.me/" . esc_attr($active_wa_number) . "?text=" . $sticky_wa_msg;
                 ?>
-                    <?php $wa_sticky_label = get_option('furnihub_wa_sticky_btn_text', 'Konsultasi & Pesan via WhatsApp');
-                    if ( empty(trim($wa_sticky_label)) ) $wa_sticky_label = 'Konsultasi & Pesan via WhatsApp'; ?>
-                    <a id="furnihub-sticky-wa-btn" href="<?php echo esc_url($buy_wa_url); ?>" target="_blank" rel="noopener noreferrer" data-track-btn="whatsapp" data-product-id="<?php echo esc_attr( $product->get_id() ); ?>" style="background-color: <?php echo esc_attr($sticky_wa_bg); ?> !important; color: <?php echo esc_attr($sticky_wa_color); ?> !important;" class="furnihub-track-btn<?php echo $sticky_wa_attention ? ' furnihub-wa-cta' : ''; ?> <?php echo $sticky_cart_enabled ? 'flex-1 sm:flex-none sm:px-6' : 'w-full'; ?> min-h-[44px] py-2.5 sm:py-3 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition shadow-md shadow-green-600/20 whitespace-nowrap">
+                    <?php
+                    $wa_sticky_label = trim((string) get_option('furnihub_wa_sticky_btn_text', 'Konsultasi & Pesan via WhatsApp'));
+                    if ( $wa_sticky_label === '' || $wa_sticky_label === 'Konsultasi & Pesan via WhatsApp' ) {
+                        $wa_compact_label = 'Pesan via WA';
+                    } else {
+                        $wa_compact_label = $wa_sticky_label;
+                    }
+                    $wa_compact_sub = ( $sticky_micro_hint !== '' ) ? 'Balas cepat' : '';
+                    ?>
+                    <a id="furnihub-sticky-wa-btn" href="<?php echo esc_url($buy_wa_url); ?>" target="_blank" rel="noopener noreferrer" data-track-btn="whatsapp" data-product-id="<?php echo esc_attr( $product->get_id() ); ?>" style="background-color: <?php echo esc_attr($sticky_wa_bg); ?> !important; color: <?php echo esc_attr($sticky_wa_color); ?> !important;" class="furnihub-track-btn<?php echo $sticky_wa_attention ? ' furnihub-wa-cta' : ''; ?> <?php echo $sticky_cart_enabled ? 'flex-1 sm:flex-none sm:px-6 min-h-[44px] py-2.5 sm:py-3 px-4 rounded-xl text-sm shadow-md shadow-green-600/20' : ''; ?> font-bold flex items-center justify-center gap-2 transition whitespace-nowrap">
                         <?php if ( $sticky_wa_attention ) : ?>
                             <span class="furnihub-wa-dot" aria-hidden="true"></span>
                         <?php endif; ?>
-                        <i class="fa-brands fa-whatsapp text-lg"></i>
-                        <span><?php echo $sticky_cart_enabled ? 'Chat WA' : esc_html($wa_sticky_label); ?></span>
+                        <i class="fa-brands fa-whatsapp text-xl shrink-0"></i>
+                        <?php if ( $sticky_cart_enabled ) : ?>
+                            <span>Chat WA</span>
+                        <?php else : ?>
+                            <span class="flex flex-col items-start leading-tight text-left min-w-0">
+                                <span class="text-[13px] font-extrabold tracking-tight truncate furnihub-compact-wa-title"><?php echo esc_html($wa_compact_label); ?></span>
+                                <?php if ( $wa_compact_sub !== '' ) : ?>
+                                    <span class="text-[10px] font-medium opacity-90 leading-none furnihub-compact-wa-sub"><?php echo esc_html($wa_compact_sub); ?></span>
+                                <?php endif; ?>
+                            </span>
+                        <?php endif; ?>
                         <?php if ( $sticky_wa_attention ) : ?>
                             <span class="furnihub-wa-shimmer" aria-hidden="true"></span>
                         <?php endif; ?>

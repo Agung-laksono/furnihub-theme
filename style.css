@@ -541,3 +541,64 @@ p.stars,
     }
 }
 
+/* =====================================================================
+ * COMPACT HALF-SCREEN EYE-CATCHING WA PILL ON SINGLE PRODUCT (< 1024px)
+ * ===================================================================== */
+@media (max-width: 1023px) {
+    .furnihub-product-mobile-bar.is-compact-wa {
+        left: auto !important;
+        right: 14px !important;
+        bottom: 14px !important;
+        width: auto !important;
+        max-width: min(56vw, 236px) !important;
+        background: transparent !important;
+        border-top: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        padding-bottom: env(safe-area-inset-bottom) !important;
+        pointer-events: none;
+    }
+
+    .furnihub-product-mobile-bar.is-compact-wa .furnihub-compact-wa-inner {
+        display: flex;
+        justify-content: flex-end;
+        pointer-events: none;
+    }
+
+    .furnihub-product-mobile-bar.is-compact-wa #furnihub-sticky-wa-btn {
+        pointer-events: auto;
+        width: auto !important;
+        min-width: 172px;
+        max-width: min(56vw, 236px);
+        min-height: 46px;
+        padding: 8px 15px 8px 13px !important;
+        border-radius: 9999px !important;
+        border: 2px solid rgba(255, 255, 255, 0.92) !important;
+        box-shadow: 0 12px 28px -4px rgba(22, 163, 74, 0.55), 0 4px 12px rgba(0, 0, 0, 0.16) !important;
+        gap: 9px !important;
+    }
+
+    .furnihub-product-mobile-bar.is-compact-wa .furnihub-wa-mascot {
+        right: 4px;
+        margin-bottom: -5px;
+    }
+
+    .furnihub-product-mobile-bar.is-compact-wa .furnihub-mascot-svg {
+        width: 50px;
+        height: 54px;
+    }
+
+    .furnihub-product-mobile-bar.is-compact-wa .furnihub-mascot-bubble {
+        margin-bottom: 16px;
+    }
+
+    .furnihub-compact-wa-title {
+        max-width: 165px;
+    }
+
+    .furnihub-compact-wa-sub {
+        margin-top: 2px;
+    }
+}
+
+
