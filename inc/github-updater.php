@@ -19,14 +19,16 @@ define( 'FURNIHUB_GITHUB_CACHE_TTL', 6 * HOUR_IN_SECONDS );
  */
 function furnihub_parse_github_repo( $raw_repo ) {
     $raw_repo = trim( (string) $raw_repo );
+    $raw_repo = preg_replace( '/[\x{200B}-\x{200D}\x{FEFF}]/u', '', $raw_repo );
+    $raw_repo = trim( $raw_repo, " \t\n\r\0\x0B/" );
     if ( empty( $raw_repo ) ) {
         return null;
     }
 
-    // Hilangkan URL prefix jika user memasukkan link penuh
-    if ( preg_match( '#github\.com/([^/\s]+)/([^/\s?#]+)#i', $raw_repo, $matches ) ) {
+    // Dukung format HTTPS, SSH (git@github.com:owner/repo.git), atau owner/repo
+    if ( preg_match( '#github\.com[:/]([^/\s]+)/([^/\s?#]+)#i', $raw_repo, $matches ) ) {
         $owner = sanitize_text_field( $matches[1] );
-        $repo  = sanitize_text_field( preg_replace( '/\.git$/i', '', $matches[2] ) );
+        $repo  = sanitize_text_field( preg_replace( '/\.git$/i', '', rtrim( $matches[2], '/' ) ) );
     } elseif ( preg_match( '#^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$#', $raw_repo, $matches ) ) {
         $owner = sanitize_text_field( $matches[1] );
         $repo  = sanitize_text_field( preg_replace( '/\.git$/i', '', $matches[2] ) );
@@ -128,7 +130,14 @@ function furnihub_fetch_github_update_info( $force_refresh = false, $override = 
         $body = json_decode( wp_remote_retrieve_body( $response ), true );
 
         if ( $code === 404 ) {
-            return new WP_Error( 'no_release', 'Belum ada GitHub Release pada repository ini (atau repository bersifat Private tanpa Token).' );
+            // Bedakan antara repo belum ada / private vs repo ada tapi belum punya Release
+            $repo_check_url = sprintf( 'https://api.github.com/repos/%s/%s', rawurlencode( $parsed['owner'] ), rawurlencode( $parsed['repo'] ) );
+            $repo_check_res = wp_remote_get( $repo_check_url, $request_args );
+            $repo_check_code = is_wp_error( $repo_check_res ) ? 0 : (int) wp_remote_retrieve_response_code( $repo_check_res );
+            if ( $repo_check_code === 200 ) {
+                return new WP_Error( 'no_release', 'Repository ' . $parsed['slug'] . ' terhubung, tetapi belum ada GitHub Release. Buat Release baru di GitHub atau ubah Sumber Update ke "Branch Langsung".' );
+            }
+            return new WP_Error( 'repo_not_found', 'Repository ' . $parsed['slug'] . ' tidak ditemukan di GitHub (atau bersifat Private dan memerlukan Token).' );
         }
         if ( $code < 200 || $code >= 300 || ! is_array( $body ) ) {
             $api_msg = is_array( $body ) && ! empty( $body['message'] ) ? $body['message'] : 'HTTP ' . $code;
@@ -398,37 +407,28 @@ function furnihub_ajax_check_github_update() {
     furnihub_clear_github_update_cache();
 
     $override = array(
-        'repo'   => isset( $_POST['repo'] ) ? sanitize_text_field( wp_unslash( $_POST['repo'] ) ) : get_option( 'furnihub_github_repo', '' ),
+        'repo'   => isset( $_POST['repo'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['repo'] ) ) ) : get_option( 'furnihub_github_repo', '' ),
         'mode'   => isset( $_POST['mode'] ) ? sanitize_text_field( wp_unslash( $_POST['mode'] ) ) : get_option( 'furnihub_github_source_mode', 'release' ),
-        'branch' => isset( $_POST['branch'] ) ? sanitize_text_field( wp_unslash( $_POST['branch'] ) ) : get_option( 'furnihub_github_branch', 'main' ),
+        'branch' => isset( $_POST['branch'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['branch'] ) ) ) : get_option( 'furnihub_github_branch', 'main' ),
         'token'  => isset( $_POST['token'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['token'] ) ) ) : get_option( 'furnihub_github_token', '' ),
     );
+
+    $parsed_input = furnihub_parse_github_repo( $override['repo'] );
+    if ( $parsed_input ) {
+        // Sinkronkan langsung pengaturan ke database agar deteksi & tombol update langsung aktif tanpa harus klik Simpan lagi
+        update_option( 'furnihub_github_repo', $override['repo'] );
+        update_option( 'furnihub_github_source_mode', ( $override['mode'] === 'branch' ) ? 'branch' : 'release' );
+        update_option( 'furnihub_github_branch', ! empty( $override['branch'] ) ? $override['branch'] : 'main' );
+        update_option( 'furnihub_github_token', $override['token'] );
+    }
 
     $remote = furnihub_fetch_github_update_info( true, $override );
     if ( is_wp_error( $remote ) ) {
         wp_send_json_error( array( 'message' => $remote->get_error_message() ) );
     }
 
-    // Simpan ke cache jika semua konfigurasi cocok dengan yang tersimpan agar Dashboard -> Updates langsung mendeteksi
-    $saved_repo   = trim( (string) get_option( 'furnihub_github_repo', '' ) );
-    $saved_mode   = get_option( 'furnihub_github_source_mode', 'release' ) === 'branch' ? 'branch' : 'release';
-    $saved_branch = trim( (string) get_option( 'furnihub_github_branch', 'main' ) ) ?: 'main';
-    $saved_token  = trim( (string) get_option( 'furnihub_github_token', '' ) );
-    $parsed_saved = furnihub_parse_github_repo( $saved_repo );
-
-    $posted_branch = trim( (string) $override['branch'] ) ?: 'main';
-    $is_saved_match = (
-        $parsed_saved
-        && $parsed_saved['slug'] === $remote['repo_slug']
-        && $saved_mode === $remote['mode']
-        && $saved_branch === $posted_branch
-        && $saved_token === $override['token']
-    );
-
-    if ( $is_saved_match ) {
-        set_transient( FURNIHUB_GITHUB_CACHE_KEY, $remote, FURNIHUB_GITHUB_CACHE_TTL );
-        wp_update_themes();
-    }
+    set_transient( FURNIHUB_GITHUB_CACHE_KEY, $remote, FURNIHUB_GITHUB_CACHE_TTL );
+    wp_update_themes();
 
     $theme_slug    = get_template();
     $local_version = furnihub_normalize_version_string( wp_get_theme( $theme_slug )->get( 'Version' ) );
@@ -440,6 +440,7 @@ function furnihub_ajax_check_github_update() {
     );
 
     wp_send_json_success( array(
+        'repo_slug'       => $remote['repo_slug'],
         'local_version'   => $local_version,
         'remote_version'  => $remote['version'],
         'has_update'      => $has_update,
@@ -448,6 +449,6 @@ function furnihub_ajax_check_github_update() {
         'checked_at'      => $remote['checked_at'],
         'update_url'      => $update_nonce_url,
         'updates_page'    => admin_url( 'update-core.php' ),
-        'unsaved_changes' => ! $is_saved_match,
+        'unsaved_changes' => false,
     ) );
 }

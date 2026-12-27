@@ -3386,7 +3386,11 @@ function furnihub_settings_page() {
                                 <?php endif; ?>
                             <?php else : ?>
                                 <div class="p-3.5 rounded-lg bg-white border border-gray-200 text-gray-600 text-xs">
-                                    Isi repository GitHub di bawah lalu klik <strong>Simpan Pengaturan</strong> atau <strong>Cek Update Sekarang</strong> untuk mengecek versi terbaru.
+                                    <?php if ( ! empty( trim( (string) $gh_repo_val ) ) ) : ?>
+                                        Mendeteksi repository <code><?php echo esc_html( $gh_repo_val ); ?></code>...
+                                    <?php else : ?>
+                                        Isi repository GitHub di bawah — sistem akan otomatis mendeteksi pembaruan begitu URL/repo diisi.
+                                    <?php endif; ?>
                                 </div>
                             <?php endif; ?>
                         </div>
@@ -3478,32 +3482,49 @@ function furnihub_settings_page() {
         </form>
 
         <script>
+            function furnihubActivateSettingsTab(targetId) {
+                var targetEl = document.getElementById(targetId);
+                var targetBtn = document.querySelector('.tab-btn[data-target="' + targetId + '"]');
+                if (!targetEl || !targetBtn) return;
+
+                document.querySelectorAll('.tab-btn').forEach(b => {
+                    b.classList.remove('bg-primary-50', 'text-primary-700', 'border-primary-500', 'font-semibold', 'is-active');
+                    b.classList.add('text-gray-600', 'font-medium', 'border-transparent');
+                });
+                targetBtn.classList.add('bg-primary-50', 'text-primary-700', 'border-primary-500', 'font-semibold', 'is-active');
+                targetBtn.classList.remove('text-gray-600', 'font-medium', 'border-transparent');
+
+                document.querySelectorAll('.tab-content').forEach(c => {
+                    c.classList.remove('block', 'is-active');
+                    c.classList.add('hidden');
+                    c.style.display = 'none';
+                });
+                targetEl.classList.remove('hidden');
+                targetEl.classList.add('block', 'is-active');
+                targetEl.style.display = 'block';
+
+                try {
+                    sessionStorage.setItem('furnihub_settings_active_tab', targetId);
+                } catch (err) {}
+
+                document.dispatchEvent(new CustomEvent('furnihub:tab-activated', { detail: { targetId: targetId } }));
+            }
+
             document.querySelectorAll('.tab-btn').forEach(btn => {
                 btn.addEventListener('click', function(e) {
                     e.preventDefault();
-                    var targetId = this.dataset.target;
-                    var targetEl = document.getElementById(targetId);
-                    if (!targetEl) return;
-
-                    // Update active button styling
-                    document.querySelectorAll('.tab-btn').forEach(b => {
-                        b.classList.remove('bg-primary-50', 'text-primary-700', 'border-primary-500', 'font-semibold', 'is-active');
-                        b.classList.add('text-gray-600', 'font-medium', 'border-transparent');
-                    });
-                    this.classList.add('bg-primary-50', 'text-primary-700', 'border-primary-500', 'font-semibold', 'is-active');
-                    this.classList.remove('text-gray-600', 'font-medium', 'border-transparent');
-
-                    // Show correct content (both via CSS class and explicit style.display)
-                    document.querySelectorAll('.tab-content').forEach(c => {
-                        c.classList.remove('block', 'is-active');
-                        c.classList.add('hidden');
-                        c.style.display = 'none';
-                    });
-                    targetEl.classList.remove('hidden');
-                    targetEl.classList.add('block', 'is-active');
-                    targetEl.style.display = 'block';
+                    furnihubActivateSettingsTab(this.dataset.target);
                 });
             });
+
+            (function() {
+                try {
+                    var savedTab = sessionStorage.getItem('furnihub_settings_active_tab');
+                    if (savedTab && document.getElementById(savedTab)) {
+                        furnihubActivateSettingsTab(savedTab);
+                    }
+                } catch (err) {}
+            })();
 
             // Script untuk WordPress Media Uploader
             jQuery(document).ready(function($){
@@ -3569,51 +3590,68 @@ function furnihub_settings_page() {
                     }
                 });
 
-                // AJAX Cek Update GitHub Sekarang
-                $('#furnihub-btn-check-github').on('click', function() {
-                    var $btn = $(this);
-                    var $box = $('#furnihub-github-status-box');
-                    var origHtml = $btn.html();
+                // Deteksi Otomatis & Manual Update Tema dari GitHub
+                var ghDebounceTimer = null;
+                var ghCheckSeq = 0;
+                var ghAutoCheckedOnce = false;
+                var $ghBtn = $('#furnihub-btn-check-github');
+                var ghBtnOrigHtml = $ghBtn.html();
 
-                    $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i> <span>Memeriksa GitHub...</span>');
+                function looksLikeGithubRepo(val) {
+                    val = (val || '').trim();
+                    if (!val) return false;
+                    return /github\.com[:\/][^\/\s]+\/[^\/\s?#]+/i.test(val) || /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(val);
+                }
+
+                function runGithubUpdateCheck(isAuto) {
+                    var $box = $('#furnihub-github-status-box');
+                    var repoVal = ($('#furnihub_github_repo').val() || '').trim();
+
+                    if (!repoVal) {
+                        $box.html('<div class="p-3.5 rounded-lg bg-white border border-gray-200 text-gray-600 text-xs">Isi repository GitHub di bawah — sistem akan otomatis mendeteksi pembaruan begitu URL/repo diisi.</div>');
+                        return;
+                    }
+                    if (isAuto && !looksLikeGithubRepo(repoVal)) {
+                        return;
+                    }
+
+                    var mySeq = ++ghCheckSeq;
+                    $ghBtn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i> <span>Memeriksa GitHub...</span>');
+                    if (isAuto) {
+                        $box.html('<div class="p-3.5 rounded-lg bg-white border border-gray-200 text-gray-600 text-xs"><i class="fa-solid fa-spinner fa-spin mr-1.5 text-primary-600"></i> Mendeteksi otomatis dari GitHub...</div>');
+                    }
 
                     $.post(ajaxurl, {
                         action: 'furnihub_check_github_update',
                         nonce: '<?php echo esc_js( wp_create_nonce( "furnihub_github_check_nonce" ) ); ?>',
-                        repo: $('#furnihub_github_repo').val(),
+                        repo: repoVal,
                         mode: $('#furnihub_github_source_mode').val(),
                         branch: $('#furnihub_github_branch').val(),
                         token: $('#furnihub_github_token').val()
                     })
                     .done(function(res) {
+                        if (mySeq !== ghCheckSeq) return;
                         if (res && res.success && res.data) {
                             var d = res.data;
-                            var unsavedNote = d.unsaved_changes ? '<div class="mt-2 text-xs font-semibold text-amber-800">* Anda mengubah konfigurasi repo. Klik "Simpan Pengaturan" terlebih dahulu sebelum memasang update.</div>' : '';
+                            var repoBadge = d.repo_slug ? '<span class="text-xs font-medium text-gray-500">(' + $('<div>').text(d.repo_slug).html() + ')</span>' : '';
                             if (d.has_update) {
-                                var actionBtn = d.unsaved_changes
-                                    ? ''
-                                    : '<a href="' + d.update_url + '" class="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold rounded-lg text-center no-underline shrink-0">Pasang Update Sekarang</a>';
                                 $box.html(
                                     '<div class="p-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 space-y-2">' +
                                         '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
                                             '<div>' +
-                                                '<div class="font-bold">Update tersedia: v' + $('<div>').text(d.remote_version).html() + ' (Terpasang: v' + $('<div>').text(d.local_version).html() + ')</div>' +
+                                                '<div class="font-bold">Update tersedia: v' + $('<div>').text(d.remote_version).html() + ' (Terpasang: v' + $('<div>').text(d.local_version).html() + ') ' + repoBadge + '</div>' +
                                                 '<div class="text-xs text-amber-800 mt-0.5">Dicek pada: ' + $('<div>').text(d.checked_at).html() + '</div>' +
                                             '</div>' +
-                                            actionBtn +
+                                            '<a href="' + d.update_url + '" class="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold rounded-lg text-center no-underline shrink-0">Pasang Update Sekarang</a>' +
                                         '</div>' +
                                         '<div class="text-xs bg-white/70 border border-amber-200 rounded p-2.5 text-gray-700">' + d.changelog + '</div>' +
-                                        unsavedNote +
                                     '</div>'
                                 );
                             } else {
                                 $box.html(
-                                    '<div class="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs space-y-1">' +
-                                        '<div class="flex items-center justify-between gap-2">' +
-                                            '<span><i class="fa-solid fa-circle-check mr-1.5"></i> Tema sudah versi terbaru! (Lokal: <strong>v' + $('<div>').text(d.local_version).html() + '</strong>, GitHub: <strong>v' + $('<div>').text(d.remote_version).html() + '</strong>)</span>' +
-                                            '<span>' + $('<div>').text(d.checked_at).html() + '</span>' +
-                                        '</div>' +
-                                        unsavedNote +
+                                    '<div class="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
+                                        '<span><i class="fa-solid fa-circle-check mr-1.5"></i> Tema sudah versi terbaru! (Lokal: <strong>v' + $('<div>').text(d.local_version).html() + '</strong>, GitHub: <strong>v' + $('<div>').text(d.remote_version).html() + '</strong>) ' + repoBadge + '</span>' +
+                                        '<span>' + $('<div>').text(d.checked_at).html() + '</span>' +
                                     '</div>'
                                 );
                             }
@@ -3623,12 +3661,48 @@ function furnihub_settings_page() {
                         }
                     })
                     .fail(function() {
+                        if (mySeq !== ghCheckSeq) return;
                         $box.html('<div class="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs"><i class="fa-solid fa-circle-exclamation mr-1.5"></i> Gagal terhubung ke server WordPress untuk mengecek GitHub.</div>');
                     })
                     .always(function() {
-                        $btn.prop('disabled', false).html(origHtml);
+                        if (mySeq === ghCheckSeq) {
+                            $ghBtn.prop('disabled', false).html(ghBtnOrigHtml);
+                        }
                     });
+                }
+
+                $ghBtn.on('click', function() {
+                    runGithubUpdateCheck(false);
                 });
+
+                $('#furnihub_github_repo').on('input paste', function() {
+                    clearTimeout(ghDebounceTimer);
+                    ghDebounceTimer = setTimeout(function() {
+                        runGithubUpdateCheck(true);
+                    }, 600);
+                });
+
+                $('#furnihub_github_repo, #furnihub_github_source_mode, #furnihub_github_branch, #furnihub_github_token').on('change', function() {
+                    clearTimeout(ghDebounceTimer);
+                    if (looksLikeGithubRepo($('#furnihub_github_repo').val())) {
+                        runGithubUpdateCheck(true);
+                    }
+                });
+
+                function maybeAutoCheckGithubTab() {
+                    if (ghAutoCheckedOnce) return;
+                    if ($('#tab-github-update').hasClass('is-active') && looksLikeGithubRepo($('#furnihub_github_repo').val())) {
+                        ghAutoCheckedOnce = true;
+                        runGithubUpdateCheck(true);
+                    }
+                }
+
+                $(document).on('furnihub:tab-activated', function(e) {
+                    if (e.detail && e.detail.targetId === 'tab-github-update') {
+                        maybeAutoCheckGithubTab();
+                    }
+                });
+                maybeAutoCheckGithubTab();
 
                 // Script Uploader untuk Gambar Ikon Kategori
                 var catUploader;
