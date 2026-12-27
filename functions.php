@@ -1789,6 +1789,11 @@ if ( ! furnihub_is_cart_enabled() ) {
 
 // Tampilan Halaman Pengaturan
 function furnihub_settings_page() {
+    if ( isset( $_GET['furnihub_install_commit'] ) && function_exists( 'furnihub_run_commit_upgrade_page' ) ) {
+        furnihub_run_commit_upgrade_page( sanitize_text_field( wp_unslash( $_GET['furnihub_install_commit'] ) ) );
+        return;
+    }
+
     wp_enqueue_media();
     ?>
     <script src="https://cdn.tailwindcss.com" data-no-defer="1" data-no-minify="1"></script>
@@ -3394,6 +3399,56 @@ function furnihub_settings_page() {
                                 </div>
                             <?php endif; ?>
                         </div>
+
+                        <!-- 3 Commit Terakhir & Rollback -->
+                        <div class="pt-3 border-t border-gray-200">
+                            <div class="flex items-center justify-between mb-2.5">
+                                <span class="text-xs font-bold uppercase tracking-wider text-gray-600 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-code-commit text-gray-500"></i> 3 Commit Terakhir (Update Cepat &amp; Rollback)
+                                </span>
+                                <?php $gh_installed_sha = trim( (string) get_option( 'furnihub_installed_github_commit', '' ) ); ?>
+                                <?php if ( $gh_installed_sha !== '' ) : ?>
+                                    <span class="text-[11px] text-gray-500">Commit aktif: <code><?php echo esc_html( substr( $gh_installed_sha, 0, 7 ) ); ?></code></span>
+                                <?php endif; ?>
+                            </div>
+                            <div id="furnihub-github-commits-box" class="space-y-2 text-xs">
+                                <?php
+                                $gh_cached_commits = get_transient( 'furnihub_github_commits_cache' );
+                                if ( is_array( $gh_cached_commits ) && ! empty( $gh_cached_commits['items'] ) ) :
+                                    foreach ( $gh_cached_commits['items'] as $cidx => $citem ) :
+                                        $c_is_active = ( $gh_installed_sha !== '' && hash_equals( $gh_installed_sha, $citem['sha'] ) );
+                                        $c_btn_label = ( $cidx === 0 ) ? 'Pasang Commit Ini' : 'Rollback';
+                                        $c_btn_cls   = ( $cidx === 0 )
+                                            ? 'bg-primary-600 hover:bg-primary-700 text-white'
+                                            : 'bg-white hover:bg-amber-50 text-amber-800 border border-amber-300';
+                                ?>
+                                    <div class="p-3 rounded-lg bg-white border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                <a href="<?php echo esc_url( $citem['html_url'] ); ?>" target="_blank" rel="noopener noreferrer" class="font-mono font-bold text-primary-700 hover:underline"><?php echo esc_html( $citem['short_sha'] ); ?></a>
+                                                <span class="font-semibold text-gray-800 truncate"><?php echo esc_html( $citem['message'] ); ?></span>
+                                                <?php if ( $c_is_active ) : ?>
+                                                    <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Aktif</span>
+                                                <?php endif; ?>
+                                            </div>
+                                            <div class="text-[11px] text-gray-400 mt-0.5"><?php echo esc_html( $citem['date'] ); ?></div>
+                                        </div>
+                                        <?php if ( ! $c_is_active ) : ?>
+                                            <a href="<?php echo esc_url( $citem['install_url'] ); ?>" onclick="return confirm('Pasang / rollback tema ke commit <?php echo esc_js( $citem['short_sha'] ); ?>?');" class="px-3 py-1.5 rounded-lg text-[11px] font-bold no-underline shrink-0 text-center <?php echo esc_attr( $c_btn_cls ); ?>">
+                                                <?php echo esc_html( $c_btn_label ); ?>
+                                            </a>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php
+                                    endforeach;
+                                else :
+                                ?>
+                                    <div class="p-3 rounded-lg bg-white border border-dashed border-gray-200 text-gray-500">
+                                        Daftar 3 commit terakhir akan tampil otomatis setelah terhubung ke repository GitHub.
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Form Konfigurasi GitHub -->
@@ -3603,12 +3658,50 @@ function furnihub_settings_page() {
                     return /github\.com[:\/][^\/\s]+\/[^\/\s?#]+/i.test(val) || /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(val);
                 }
 
+                function renderGithubCommitsList(commits, installedSha) {
+                    var $cbox = $('#furnihub-github-commits-box');
+                    if (!commits || !commits.length) {
+                        $cbox.html('<div class="p-3 rounded-lg bg-white border border-dashed border-gray-200 text-gray-500">Belum ada commit yang dapat ditampilkan.</div>');
+                        return;
+                    }
+                    var html = '';
+                    commits.forEach(function(c, idx) {
+                        var isActive = (installedSha && installedSha === c.sha) || c.is_installed;
+                        var btnLabel = (idx === 0) ? 'Pasang Commit Ini' : 'Rollback';
+                        var btnCls = (idx === 0)
+                            ? 'bg-primary-600 hover:bg-primary-700 text-white'
+                            : 'bg-white hover:bg-amber-50 text-amber-800 border border-amber-300';
+                        var activeBadge = isActive
+                            ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Aktif</span>'
+                            : '';
+                        var actionBtn = isActive
+                            ? ''
+                            : '<a href="' + c.install_url + '" onclick="return confirm(\'Pasang / rollback tema ke commit ' + $('<div>').text(c.short_sha).html() + '?\');" class="px-3 py-1.5 rounded-lg text-[11px] font-bold no-underline shrink-0 text-center ' + btnCls + '">' + btnLabel + '</a>';
+
+                        html +=
+                            '<div class="p-3 rounded-lg bg-white border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">' +
+                                '<div class="min-w-0">' +
+                                    '<div class="flex items-center gap-2 flex-wrap">' +
+                                        '<a href="' + c.html_url + '" target="_blank" rel="noopener noreferrer" class="font-mono font-bold text-primary-700 hover:underline">' + $('<div>').text(c.short_sha).html() + '</a>' +
+                                        '<span class="font-semibold text-gray-800">' + $('<div>').text(c.message).html() + '</span>' +
+                                        activeBadge +
+                                    '</div>' +
+                                    '<div class="text-[11px] text-gray-400 mt-0.5">' + $('<div>').text(c.date).html() + '</div>' +
+                                '</div>' +
+                                actionBtn +
+                            '</div>';
+                    });
+                    $cbox.html(html);
+                }
+
                 function runGithubUpdateCheck(isAuto) {
                     var $box = $('#furnihub-github-status-box');
+                    var $cbox = $('#furnihub-github-commits-box');
                     var repoVal = ($('#furnihub_github_repo').val() || '').trim();
 
                     if (!repoVal) {
                         $box.html('<div class="p-3.5 rounded-lg bg-white border border-gray-200 text-gray-600 text-xs">Isi repository GitHub di bawah — sistem akan otomatis mendeteksi pembaruan begitu URL/repo diisi.</div>');
+                        $cbox.html('<div class="p-3 rounded-lg bg-white border border-dashed border-gray-200 text-gray-500">Daftar 3 commit terakhir akan tampil otomatis setelah terhubung ke repository GitHub.</div>');
                         return;
                     }
                     if (isAuto && !looksLikeGithubRepo(repoVal)) {
@@ -3634,7 +3727,13 @@ function furnihub_settings_page() {
                         if (res && res.success && res.data) {
                             var d = res.data;
                             var repoBadge = d.repo_slug ? '<span class="text-xs font-medium text-gray-500">(' + $('<div>').text(d.repo_slug).html() + ')</span>' : '';
-                            if (d.has_update) {
+                            if (d.release_warning) {
+                                $box.html(
+                                    '<div class="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs">' +
+                                        '<i class="fa-solid fa-circle-info mr-1.5"></i> ' + $('<div>').text(d.release_warning).html() +
+                                    '</div>'
+                                );
+                            } else if (d.has_update) {
                                 $box.html(
                                     '<div class="p-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 space-y-2">' +
                                         '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
@@ -3655,6 +3754,7 @@ function furnihub_settings_page() {
                                     '</div>'
                                 );
                             }
+                            renderGithubCommitsList(d.commits || [], d.installed_commit || '');
                         } else {
                             var msg = (res && res.data && res.data.message) ? res.data.message : 'Gagal memeriksa pembaruan dari GitHub.';
                             $box.html('<div class="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs"><i class="fa-solid fa-circle-exclamation mr-1.5"></i> ' + $('<div>').text(msg).html() + '</div>');
