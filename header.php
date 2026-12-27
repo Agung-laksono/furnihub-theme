@@ -417,18 +417,21 @@
     </nav>
 
     <!-- Tokopedia-Style Full-Height Mobile Menu Drawer (Non-Dropdown) -->
-    <div id="mobile-menu" class="sm:hidden hidden furnihub-mobile-drawer" role="dialog" aria-modal="true" aria-label="Menu Utama">
+    <?php
+    $drawer_site_title = ! empty(trim((string) $header_logo_text)) ? trim((string) $header_logo_text) : get_bloginfo('name');
+    ?>
+    <div id="mobile-menu" class="sm:hidden hidden furnihub-mobile-drawer" role="dialog" aria-modal="true" aria-label="<?php echo esc_attr($drawer_site_title); ?>">
         <div id="mobile-menu-backdrop" class="furnihub-mobile-drawer-backdrop"></div>
         <div class="furnihub-mobile-drawer-panel">
             <!-- Drawer Header -->
             <div class="px-4 h-14 border-b border-gray-100 flex items-center justify-between shrink-0 bg-white">
-                <div class="flex items-center gap-2.5 min-w-0">
+                <a href="<?php echo esc_url(home_url('/')); ?>" class="flex items-center gap-2.5 min-w-0">
                     <div class="shrink-0 flex items-center">
                         <?php echo furnihub_render_logo('h-7 w-auto object-contain', 'text-primary-600 text-xl'); ?>
                     </div>
-                    <span class="font-bold text-base text-gray-900 truncate">Menu Utama</span>
-                </div>
-                <button type="button" id="mobile-menu-close" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-gray-500 hover:text-gray-900 hover:bg-gray-100 focus:outline-none transition" aria-label="Tutup Menu Utama">
+                    <span class="font-bold text-base text-gray-900 truncate tracking-tight"><?php echo esc_html($drawer_site_title); ?></span>
+                </a>
+                <button type="button" id="mobile-menu-close" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-gray-500 hover:text-gray-900 hover:bg-gray-100 focus:outline-none transition" aria-label="Tutup Menu">
                     <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
             </div>
@@ -543,7 +546,7 @@
 
             <!-- Drawer Footer -->
             <div class="px-4 py-3 border-t border-gray-100 bg-gray-50 text-center text-xs text-gray-400 shrink-0">
-                <?php echo esc_html( ! empty(trim($header_logo_text)) ? $header_logo_text : get_bloginfo('name') ); ?>
+                &copy; <?php echo esc_html( date_i18n('Y') . ' ' . $drawer_site_title ); ?>
             </div>
         </div>
     </div>
